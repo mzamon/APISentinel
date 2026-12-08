@@ -27,7 +27,7 @@ available at `/openapi/v1.json`.
 | Method | Route | Purpose |
 | --- | --- | --- |
 | `GET` | `/health` | Return service health |
-| `GET` | `/api/endpointchecks` | List endpoint checks |
+| `GET` | `/api/endpointchecks` | List endpoint checks; optionally filter with `?isEnabled=true` or `?isEnabled=false` |
 | `GET` | `/api/endpointchecks/{id}` | Retrieve one endpoint check |
 | `POST` | `/api/endpointchecks` | Create an endpoint check |
 | `PUT` | `/api/endpointchecks/{id}` | Replace an endpoint check |

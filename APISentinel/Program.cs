@@ -8,7 +8,7 @@ var app = builder.Build();
 app.MapOpenApi();
 app.MapGet("/", () => Results.Ok(new { name = "API Sentinel", description = "API monitoring and testing dashboard backend", status = "ready" }));
 app.MapGet("/health", () => Results.Ok(new { status = "healthy", utc = DateTime.UtcNow }));
-app.MapGet("/api/endpointchecks", (Store store) => Results.Ok(store.All()));
+app.MapGet("/api/endpointchecks", (bool? isEnabled, Store store) => Results.Ok(store.All(isEnabled)));
 app.MapGet("/api/endpointchecks/{id:int}", (int id, Store store) =>
     store.TryGet(id, out var item) ? Results.Ok(item) : Results.NotFound());
 app.MapPost("/api/endpointchecks", ([FromBody] EndpointCheck item, Store store) =>
@@ -55,7 +55,10 @@ public sealed class Store
 {
     private readonly ConcurrentDictionary<int, EndpointCheck> _items = new();
     private int _nextId;
-    public IEnumerable<EndpointCheck> All() => _items.Values.OrderBy(x => x.Id);
+    public IEnumerable<EndpointCheck> All(bool? isEnabled = null) =>
+        _items.Values
+            .Where(item => isEnabled is null || item.IsEnabled == isEnabled)
+            .OrderBy(item => item.Id);
     public bool TryGet(int id, out EndpointCheck item) => _items.TryGetValue(id, out item!);
     public EndpointCheck Add(EndpointCheck item)
     {
@@ -65,9 +68,13 @@ public sealed class Store
     }
     public bool Update(int id, EndpointCheck item)
     {
-        if (!_items.ContainsKey(id)) return false;
-        _items[id] = item with { Id = id, CreatedAt = _items[id].CreatedAt };
-        return true;
+        while (_items.TryGetValue(id, out var existing))
+        {
+            var updated = item with { Id = id, CreatedAt = existing.CreatedAt };
+            if (_items.TryUpdate(id, updated, existing)) return true;
+        }
+
+        return false;
     }
     public bool Delete(int id) => _items.TryRemove(id, out _);
 }
